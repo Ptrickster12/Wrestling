@@ -368,9 +368,9 @@ $("rbtn").onclick=function(){
   chunks=[];blob=null;delete $("rbtn").dataset.save;ext=mt.indexOf("mp4")>-1?"mp4":"webm";
   mr=mt?new MediaRecorder(out,{mimeType:mt}):new MediaRecorder(out);
   mr.ondataavailable=function(e){if(e.data.size)chunks.push(e.data)};
-  mr.onstop=function(){clearInterval(tick);$("recbar").classList.remove("on");blob=new Blob(chunks,{type:mt||"video/webm"});
+  mr.onstop=function(){clearInterval(tick);$("recbar").classList.remove("on");blob=new Blob(chunks,{type:ext==="mp4"?"video/mp4":"video/webm"});
     $("sbtn").disabled=false;$("sbtn").textContent="Save video ("+(blob.size/1048576).toFixed(1)+" MB)";$("rbtn").textContent="Start recording";$("rt").textContent="Done";$("stopbtn").style.display="none";keepVid(blob,ext);};
-  $("sbtn").disabled=true;$("sbtn").textContent="Save video";mr.start(1000);t0=Date.now();$("recbar").classList.add("on");$("rbtn").textContent="Stop recording";$("stopbtn").style.display="block";
+  $("sbtn").disabled=true;$("sbtn").textContent="Save video";if(ext==="mp4")mr.start();else mr.start(1000);t0=Date.now();$("recbar").classList.add("on");$("rbtn").textContent="Stop recording";$("stopbtn").style.display="block";
   tick=setInterval(function(){var s=Math.floor((Date.now()-t0)/1000);$("rt").textContent="REC "+fmt(s);$("stopbtn").textContent="\u25a0 Stop recording \u00b7 "+fmt(s)},500);msg("");
 };
 var flip=false;
@@ -393,12 +393,18 @@ function renderVault(){tx("readonly",function(st){return st.getAll();}).then(fun
   if(!all.length)l.innerHTML='<div class="hint" style="margin:0">No saved videos yet. Recordings are kept here automatically.</div>';
   paint();if(navigator.storage&&navigator.storage.estimate)navigator.storage.estimate().then(function(e){q=e.quota||0;paint();});
 }).catch(function(){$("vuse").textContent="Video storage isn\u2019t available in this browser (private mode?). Use Save video to download recordings.";});}
-function playVid(v){var u=URL.createObjectURL(v.blob),o=document.createElement("div");
-  o.style.cssText="position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:12px";
-  var vd=document.createElement("video");vd.src=u;vd.controls=true;vd.autoplay=true;vd.playsInline=true;vd.style.cssText="max-width:100%;max-height:78vh;border-radius:10px;background:#000";
+function playVid(v){var mimeT=v.ext==="mp4"?"video/mp4":"video/webm",u=URL.createObjectURL(new Blob([v.blob],{type:mimeT})),o=document.createElement("div");
+  o.style.cssText="position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:10px";
+  var box=document.createElement("div");box.style.cssText="width:min(100%,1100px);aspect-ratio:16/9;max-height:74vh;background:#000;border-radius:10px;overflow:hidden";
+  var vd=document.createElement("video");vd.setAttribute("playsinline","");vd.setAttribute("webkit-playsinline","");vd.controls=true;vd.preload="auto";
+  vd.style.cssText="width:100%;height:100%;object-fit:contain;background:#000;display:block";vd.src=u;
+  var note=document.createElement("div");note.style.cssText="color:#ddd;font-size:12px;text-align:center;max-width:560px";
+  vd.addEventListener("loadedmetadata",function(){if(!vd.videoWidth)note.textContent="This recording has sound but no picture. Please record it again, and tell me if it keeps happening.";});
+  vd.addEventListener("error",function(){note.textContent="This browser couldn\u2019t play this recording. Use Download to save it and play it from Files.";});
   var c=document.createElement("button");c.textContent="Close";c.style.cssText="padding:12px 28px";
-  c.onclick=function(){vd.pause();URL.revokeObjectURL(u);o.remove();};
-  o.appendChild(vd);o.appendChild(c);document.body.appendChild(o);}
+  c.onclick=function(){vd.pause();vd.removeAttribute("src");vd.load();URL.revokeObjectURL(u);o.remove();};
+  box.appendChild(vd);o.appendChild(box);o.appendChild(note);o.appendChild(c);document.body.appendChild(o);
+  var pp=vd.play();if(pp&&pp.catch)pp.catch(function(){});}
 function keepVid(b,x){tx("readonly",function(st){return st.getAll();}).then(function(all){var tot=(all||[]).reduce(function(a,v){return a+v.blob.size;},0);
   if(tot+b.size>CAP){msg("Storage is full (10 GB). Delete older videos, then use Save video to download this one.");return;}
   var wt=($("in-w").value||"").trim();
