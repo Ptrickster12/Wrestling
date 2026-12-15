@@ -126,7 +126,7 @@ body.view .right>*:not(#logp):not(#vmsg){display:none!important}body.view .left>
   </div>
 </div>
 
-<div class="rec" id="recbar"><span class="dot"></span><span id="rt">Ready</span><button class="go" id="rbtn">Start recording</button><button id="sbtn" disabled>Save video</button><button id="zout" style="flex:0 0 48px;min-width:0" aria-label="Zoom out">&minus;</button><button id="zval" style="flex:0 0 56px;min-width:0" aria-label="Reset zoom">1&times;</button><button id="zin" style="flex:0 0 48px;min-width:0" aria-label="Zoom in">+</button><button id="cbtn">Close camera</button></div>
+<div class="rec" id="recbar"><span class="dot"></span><span id="rt">Ready</span><button class="go" id="rbtn">Start recording</button><button id="sbtn" disabled>Save video</button><select id="qsel" aria-label="Video quality" style="flex:1;min-width:130px;padding:10px 8px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:14px"><option value="small">Small (~7 MB/min)</option><option value="std" selected>Standard (~19 MB/min)</option><option value="high">High (~45 MB/min)</option></select><button id="zout" style="flex:0 0 48px;min-width:0" aria-label="Zoom out">&minus;</button><button id="zval" style="flex:0 0 56px;min-width:0" aria-label="Reset zoom">1&times;</button><button id="zin" style="flex:0 0 48px;min-width:0" aria-label="Zoom in">+</button><button id="cbtn">Close camera</button></div>
 <button id="stopbtn" type="button" style="display:none;width:100%;margin-top:10px;background:#d32f2f;border-color:#d32f2f;color:#fff;font-size:16px;padding:14px">&#9632; Stop recording</button>
 </div><div class="right">
 
@@ -347,7 +347,9 @@ cv.addEventListener("pointermove",function(e){var pr=zpts[e.pointerId];if(!pr)re
   else if(zm>1){var r=cv.getBoundingClientRect();zx-=(e.clientX-pr.x)/r.width/zm;zy-=(e.clientY-pr.y)/r.height/zm;clampZ();zpts[e.pointerId]={x:e.clientX,y:e.clientY};}});
 function zend(e){delete zpts[e.pointerId];zpd=0;}
 cv.addEventListener("pointerup",zend);cv.addEventListener("pointercancel",zend);
-function frame(){if(cam.videoWidth&&cv.width!==cam.videoWidth){cv.width=cam.videoWidth;cv.height=cam.videoHeight;}
+var QS={small:{w:640,v:900000,f:24},std:{w:1280,v:2500000,f:30},high:{w:1920,v:6000000,f:30}};
+function curQ(){return QS[$("qsel").value]||QS.std;}
+function frame(){if(cam.videoWidth){var Q=curQ(),tw=Math.round(Math.min(cam.videoWidth,Q.w)/2)*2,th=Math.round(tw*cam.videoHeight/cam.videoWidth/2)*2;if(cv.width!==tw||cv.height!==th){cv.width=tw;cv.height=th;}}
 var vw=cam.videoWidth||cv.width,vh=cam.videoHeight||cv.height,zw=vw/zm,zh=vh/zm;cx.drawImage(cam,zx*vw-zw/2,zy*vh-zh/2,zw,zh,0,0,cv.width,cv.height);bug();flashbar();resbar();promptbar();raf=requestAnimationFrame(frame);}
 var framed=false;try{framed=window.self!==window.top}catch(e){framed=true}
 function camMsg(t){msg(t);var c=$("camnote");if(c)c.textContent=t||"";}
@@ -380,15 +382,15 @@ $("rbtn").onclick=function(){
     dl.save({filename:"wrestling-match."+ext,data:blob}).then(function(){msg("Saved.");delete $("rbtn").dataset.save;$("rbtn").textContent="Start recording";$("rt").textContent="Ready";}).catch(function(e){msg(e&&e.code==="declined"?"Save cancelled. Tap again to retry.":"Couldn\u2019t save the video here.")});
     return;}
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist();}catch(e){}
-  var out=cv.captureStream(30);stream.getAudioTracks().forEach(function(t){out.addTrack(t)});
+  var Q=curQ(),out=cv.captureStream(Q.f);$("qsel").disabled=true;stream.getAudioTracks().forEach(function(t){out.addTrack(t)});
   var types=["video/mp4;codecs=avc1,mp4a.40.2","video/mp4","video/webm;codecs=vp9,opus","video/webm"],mt="";
   types.some(function(t){if(window.MediaRecorder&&MediaRecorder.isTypeSupported(t)){mt=t;return true}});
   if(!window.MediaRecorder)return msg("Recording isn\u2019t supported in this browser.");
   chunks=[];blob=null;delete $("rbtn").dataset.save;ext=mt.indexOf("mp4")>-1?"mp4":"webm";
-  mr=mt?new MediaRecorder(out,{mimeType:mt}):new MediaRecorder(out);
+  mr=mt?new MediaRecorder(out,{mimeType:mt,videoBitsPerSecond:Q.v,audioBitsPerSecond:96000}):new MediaRecorder(out,{videoBitsPerSecond:Q.v,audioBitsPerSecond:96000});
   mr.ondataavailable=function(e){if(e.data.size)chunks.push(e.data)};
   mr.onstop=function(){clearInterval(tick);$("recbar").classList.remove("on");blob=new Blob(chunks,{type:ext==="mp4"?"video/mp4":"video/webm"});
-    $("sbtn").disabled=false;$("sbtn").textContent="Save video ("+(blob.size/1048576).toFixed(1)+" MB)";$("rbtn").textContent="Start recording";$("rt").textContent="Done";$("stopbtn").style.display="none";keepVid(blob,ext);};
+    $("sbtn").disabled=false;$("sbtn").textContent="Save video ("+(blob.size/1048576).toFixed(1)+" MB)";$("rbtn").textContent="Start recording";$("rt").textContent="Done";$("stopbtn").style.display="none";$("qsel").disabled=false;keepVid(blob,ext);};
   $("sbtn").disabled=true;$("sbtn").textContent="Save video";if(ext==="mp4")mr.start();else mr.start(1000);t0=Date.now();$("recbar").classList.add("on");$("rbtn").textContent="Stop recording";$("stopbtn").style.display="block";
   tick=setInterval(function(){var s=Math.floor((Date.now()-t0)/1000);$("rt").textContent="REC "+fmt(s);$("stopbtn").textContent="\u25a0 Stop recording \u00b7 "+fmt(s)},500);msg("");
 };
@@ -444,6 +446,8 @@ $("delall").onclick=function(){var b=$("delall");
   clearTimeout(delT);delete b.dataset.s;b.textContent="Delete all";
   if(mr&&mr.state==="recording"){msg("Stop recording before deleting videos.");return;}
   tx("readwrite",function(st){return st.clear();}).then(function(){blob=null;msg("All saved videos deleted.");renderVault();}).catch(function(){msg("Couldn\u2019t delete the videos.");});};
+try{var sq=localStorage.getItem("wso-q");if(sq&&QS[sq])$("qsel").value=sq;}catch(e){}
+$("qsel").onchange=function(){try{localStorage.setItem("wso-q",$("qsel").value);}catch(e){}};
 renderVault();
 draw();
 </script>
