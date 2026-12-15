@@ -126,7 +126,7 @@ body.view .right>*:not(#logp):not(#vmsg){display:none!important}body.view .left>
   </div>
 </div>
 
-<div class="rec" id="recbar"><span class="dot"></span><span id="rt">Ready</span><button class="go" id="rbtn">Start recording</button><button id="sbtn" disabled>Save video</button><select id="qsel" aria-label="Video quality" style="flex:1;min-width:130px;padding:10px 8px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:14px"><option value="small">Small (~7 MB/min)</option><option value="std" selected>Standard (~19 MB/min)</option><option value="high">High (~45 MB/min)</option></select><button id="zout" style="flex:0 0 48px;min-width:0" aria-label="Zoom out">&minus;</button><button id="zval" style="flex:0 0 56px;min-width:0" aria-label="Reset zoom">1&times;</button><button id="zin" style="flex:0 0 48px;min-width:0" aria-label="Zoom in">+</button><button id="cbtn">Close camera</button></div>
+<div class="rec" id="recbar"><span class="dot"></span><span id="rt">Ready</span><button class="go" id="rbtn">Start recording</button><button id="sbtn" disabled>Save video</button><select id="qsel" aria-label="Video quality" style="flex:1;min-width:130px;padding:10px 8px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:14px"><option value="small">Small (~7 MB/min)</option><option value="std" selected>Standard (~19 MB/min)</option><option value="high">High (~45 MB/min)</option><option value="vhigh">Very high 4K (~120 MB/min)</option></select><button id="zout" style="flex:0 0 48px;min-width:0" aria-label="Zoom out">&minus;</button><button id="zval" style="flex:0 0 56px;min-width:0" aria-label="Reset zoom">1&times;</button><button id="zin" style="flex:0 0 48px;min-width:0" aria-label="Zoom in">+</button><button id="cbtn">Close camera</button></div>
 <button id="stopbtn" type="button" style="display:none;width:100%;margin-top:10px;background:#d32f2f;border-color:#d32f2f;color:#fff;font-size:16px;padding:14px">&#9632; Stop recording</button>
 </div><div class="right">
 
@@ -139,7 +139,6 @@ body.view .right>*:not(#logp):not(#vmsg){display:none!important}body.view .left>
   <button id="fix">Fix clock</button>
   <button id="vbtn">Saved videos</button>
   <button id="flipbtn">Switch sides</button>
-  <button id="live">Go live</button>
 </div>
 
 <div class="row"><button id="p-n">Neutral</button><button id="p-r">Red on top</button><button id="p-g">Green on top</button></div>
@@ -148,7 +147,7 @@ body.view .right>*:not(#logp):not(#vmsg){display:none!important}body.view .left>
 <div class="row" style="margin-top:0"><button data-d="-10">−10s</button><button data-d="-1">−1s</button><button data-d="1">+1s</button><button data-d="10">+10s</button></div>
 <div class="row"><input type="text" id="fixin" inputmode="numeric" placeholder="m:ss" aria-label="Set clock"><button id="fixset">Set</button></div></div>
 <div id="msg"></div>
-<div class="panel" id="vault"><div class="cap" style="margin-top:0">Saved videos &middot; stored on this device (up to 10 GB)</div>
+<div class="panel" id="vault"><div class="cap" style="margin-top:0">Saved videos &middot; stored on this device (up to 25 GB)</div>
 <div style="display:flex;gap:8px;margin:2px 0 6px"><button id="savelast" type="button" style="flex:1;background:var(--green);border-color:var(--green);color:#fff">Save video</button><button id="delall" type="button" style="flex:0 0 auto;background:#d32f2f;border-color:#d32f2f;color:#fff;padding-inline:16px">Delete all</button></div>
 <div class="vbar"><i id="vfill"></i></div><div class="hint" id="vuse" style="margin:0 0 6px"></div><div id="vlist"></div></div>
 <div id="last" class="hint"></div>
@@ -288,15 +287,10 @@ function pay(){return {r:S.r,g:S.g,per:S.per,secs:S.secs,run:!!timer,pos:S.pos||
 function syncMaybe(){if(!bc)return;var o=pay(),k=JSON.stringify(Object.assign({},o,{secs:o.run?0:o.secs}));if(k===lastKey)return;lastKey=k;var s=JSON.stringify(o);
   if(chan)try{chan.postMessage(s);}catch(e){}
   try{localStorage.setItem(LK,s);}catch(e){}}
-$("live").onclick=function(){
-  if(bc){bc=false;$("live").textContent="Go live";$("live").classList.remove("on");msg("Live sharing stopped.");return;}
-  bc=true;lastKey="";$("live").textContent="Live \u25cf";$("live").classList.add("on");
-  msg("You\u2019re live. Open this same file in another tab or window on this device and add #watch to the end of its address (works for a second screen or a capture window).");draw();
-};
 function applyLive(o){setFlip(o.f);S.r=o.r;S.g=o.g;S.per=o.per;S.pos=o.pos;S.hist=o.hist||[];S.st=o.st||{r:0,g:0};S.res=o.res||null;S.cp=o.cp||null;S.toss=o.toss;S.ch2=o.ch2;
   T.r=o.T.r;T.g=o.T.g;$("in-r").value=o.rn;$("in-g").value=o.gn;if(o.tr!=null)$("in-tr").value=o.tr;if(o.tg!=null)$("in-tg").value=o.tg;$("in-w").value=o.w||"";vrun=o.run;vbase=o.secs;vat=Date.now();S.secs=o.secs;draw();}
 function gotLive(s){try{applyLive(JSON.parse(s));vmsg("Live");}catch(e){}}
-function watch(){document.body.classList.add("view");vmsg("Waiting for the scorekeeper\u2026 (the scorekeeper must tap Go live in another tab on this device)");
+function watch(){document.body.classList.add("view");vmsg("Live sharing is turned off in this version.");
   try{var cur=localStorage.getItem(LK);if(cur)gotLive(cur);}catch(e){}
   if(chan)chan.onmessage=function(ev){gotLive(ev.data);};
   window.addEventListener("storage",function(ev){if(ev.key===LK&&ev.newValue)gotLive(ev.newValue);});
@@ -347,7 +341,7 @@ cv.addEventListener("pointermove",function(e){var pr=zpts[e.pointerId];if(!pr)re
   else if(zm>1){var r=cv.getBoundingClientRect();zx-=(e.clientX-pr.x)/r.width/zm;zy-=(e.clientY-pr.y)/r.height/zm;clampZ();zpts[e.pointerId]={x:e.clientX,y:e.clientY};}});
 function zend(e){delete zpts[e.pointerId];zpd=0;}
 cv.addEventListener("pointerup",zend);cv.addEventListener("pointercancel",zend);
-var QS={small:{w:640,v:900000,f:24},std:{w:1280,v:2500000,f:30},high:{w:1920,v:6000000,f:30}};
+var QS={small:{w:640,v:900000,f:24},std:{w:1280,v:2500000,f:30},high:{w:1920,v:6000000,f:30},vhigh:{w:3840,v:16000000,f:30}};
 function curQ(){return QS[$("qsel").value]||QS.std;}
 function frame(){if(cam.videoWidth){var Q=curQ(),tw=Math.round(Math.min(cam.videoWidth,Q.w)/2)*2,th=Math.round(tw*cam.videoHeight/cam.videoWidth/2)*2;if(cv.width!==tw||cv.height!==th){cv.width=tw;cv.height=th;}}
 var vw=cam.videoWidth||cv.width,vh=cam.videoHeight||cv.height,zw=vw/zm,zh=vh/zm;cx.drawImage(cam,zx*vw-zw/2,zy*vh-zh/2,zw,zh,0,0,cv.width,cv.height);bug();flashbar();resbar();promptbar();raf=requestAnimationFrame(frame);}
@@ -365,7 +359,7 @@ $("usecam").onclick=function(){
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){camMsg(framed?camErr({}):(window.isSecureContext?"This browser has no camera support.":"The browser blocks the camera on this kind of address ("+location.protocol+"). Open the file from https:// or http://localhost instead, or use Chrome/Edge."));return;}
   camMsg("Requesting camera\u2026 If nothing pops up within a few seconds, the camera is blocked here.");
   var slow=setTimeout(function(){camMsg(camErr({name:"Timeout"}));},6000);
-  gum({video:{facingMode:"environment",width:{ideal:1280},height:{ideal:720}},audio:true})
+  gum({video:{facingMode:"environment",width:{ideal:curQ().w},height:{ideal:Math.round(curQ().w*9/16)}},audio:true})
   .catch(function(e){if(e&&(e.name==="NotAllowedError"||e.name==="SecurityError"))throw e;return gum({video:true,audio:true});})
   .catch(function(e){if(e&&(e.name==="NotAllowedError"||e.name==="SecurityError"))throw e;return gum({video:true});})
   .then(function(st){clearTimeout(slow);camMsg("");stream=st;cam.srcObject=st;cam.muted=true;var pl=cam.play();if(pl&&pl.catch)pl.catch(function(){});
@@ -397,14 +391,17 @@ $("rbtn").onclick=function(){
 var flip=false;
 function setFlip(v){flip=!!v;document.body.classList.toggle("flip",flip);}
 $("flipbtn").onclick=function(){setFlip(!flip);msg(flip?"Sides switched: Red is now on the right.":"Sides back to normal: Red on the left.");draw();};
-var CAP=10*1024*1024*1024;
+var CAP=25*1024*1024*1024;
 function dbOpen(){return new Promise(function(res,rej){if(!window.indexedDB){rej(new Error("no idb"));return;}var r=indexedDB.open("wso-videos",1);r.onupgradeneeded=function(){r.result.createObjectStore("v",{keyPath:"id"});};r.onsuccess=function(){res(r.result);};r.onerror=function(){rej(r.error);};});}
 function tx(mode,fn){return dbOpen().then(function(d){return new Promise(function(res,rej){var t=d.transaction("v",mode),o=fn(t.objectStore("v"));t.oncomplete=function(){res(o&&o.result);};t.onerror=t.onabort=function(){rej(t.error);};});});}
 function gb(n){return n>=1073741824?(n/1073741824).toFixed(2)+" GB":(n/1048576).toFixed(1)+" MB";}
 function vname(v){return "wrestling-"+new Date(v.id).toISOString().slice(0,16).replace(/[:T]/g,"-")+"."+v.ext;}
 function renderVault(){tx("readonly",function(st){return st.getAll();}).then(function(all){all=(all||[]).sort(function(a,b){return b.id-a.id;});
   var tot=all.reduce(function(a,v){return a+v.blob.size;},0),q=0;
-  function paint(){$("vbtn").textContent="Saved videos ("+all.length+")";$("vfill").style.width=Math.min(100,tot/CAP*100)+"%";$("vuse").textContent=all.length+" video"+(all.length===1?"":"s")+" \u00b7 "+gb(tot)+" of 10 GB used"+(q&&q<CAP?" \u00b7 this browser currently allows about "+gb(q)+" of storage":"");}
+  function paint(){var lim=(q&&q<CAP)?q:CAP,pc=Math.min(100,tot/lim*100),pt=(pc<10?pc.toFixed(1):Math.round(pc))+"%";
+    $("vbtn").textContent="Saved videos ("+all.length+")";$("vfill").style.width=pc+"%";$("vfill").style.background=pc>=90?"#d32f2f":(pc>=60?"#f0a020":"");
+    $("vuse").textContent=pt+" used \u00b7 "+all.length+" video"+(all.length===1?"":"s")+" \u00b7 "+gb(tot)+" of "+gb(lim)+(q&&q<CAP?" (limit set by this browser; the app allows up to 25 GB)":"");}
+
   var l=$("vlist");l.textContent="";
   all.forEach(function(v){var r=document.createElement("div"),i=document.createElement("div"),a=document.createElement("button"),d=document.createElement("button"),pb=document.createElement("button");r.className="vrow";i.className="vi";
     i.textContent=v.label||vname(v);var sm=document.createElement("small");sm.textContent=new Date(v.id).toLocaleString()+" \u00b7 "+gb(v.blob.size);i.appendChild(sm);
@@ -427,7 +424,7 @@ function playVid(v){var mimeT=v.ext==="mp4"?"video/mp4":"video/webm",u=URL.creat
   box.appendChild(vd);o.appendChild(box);o.appendChild(note);o.appendChild(c);document.body.appendChild(o);
   var pp=vd.play();if(pp&&pp.catch)pp.catch(function(){});}
 function keepVid(b,x){tx("readonly",function(st){return st.getAll();}).then(function(all){var tot=(all||[]).reduce(function(a,v){return a+v.blob.size;},0);
-  if(tot+b.size>CAP){msg("Storage is full (10 GB). Delete older videos, then use Save video to download this one.");return;}
+  if(tot+b.size>CAP){msg("Storage is full (25 GB). Delete older videos, then use Save video to download this one.");return;}
   var wt=($("in-w").value||"").trim();
   return tx("readwrite",function(st){return st.put({id:Date.now(),ext:x,blob:b,label:($("in-r").value||"Red")+" vs "+($("in-g").value||"Green")+(wt?" \u00b7 "+wt+" lb":"")});}).then(function(){msg("Recording saved to your video storage.");renderVault();});
 }).catch(function(){msg("Couldn\u2019t store the video in the browser (storage may be full). Use Save video to download it.");});}
@@ -447,7 +444,9 @@ $("delall").onclick=function(){var b=$("delall");
   if(mr&&mr.state==="recording"){msg("Stop recording before deleting videos.");return;}
   tx("readwrite",function(st){return st.clear();}).then(function(){blob=null;msg("All saved videos deleted.");renderVault();}).catch(function(){msg("Couldn\u2019t delete the videos.");});};
 try{var sq=localStorage.getItem("wso-q");if(sq&&QS[sq])$("qsel").value=sq;}catch(e){}
-$("qsel").onchange=function(){try{localStorage.setItem("wso-q",$("qsel").value);}catch(e){}};
+$("qsel").onchange=function(){try{localStorage.setItem("wso-q",$("qsel").value);}catch(e){}
+  var Q=curQ();if(stream){var vt=stream.getVideoTracks()[0];if(vt&&vt.applyConstraints)vt.applyConstraints({width:{ideal:Q.w},height:{ideal:Math.round(Q.w*9/16)}}).catch(function(){});}
+  if($("qsel").value==="vhigh")msg("Very high asks the camera for 4K. If your iPad can\u2019t do that it will use its best size. It uses more battery, gets warm, and makes big files.");};
 renderVault();
 draw();
 </script>
