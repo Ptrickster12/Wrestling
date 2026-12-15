@@ -149,7 +149,7 @@ body.view .right>*:not(#logp):not(#vmsg){display:none!important}body.view .left>
 <div class="row"><input type="text" id="fixin" inputmode="numeric" placeholder="m:ss" aria-label="Set clock"><button id="fixset">Set</button></div></div>
 <div id="msg"></div>
 <div class="panel" id="vault"><div class="cap" style="margin-top:0">Saved videos &middot; stored on this device (up to 10 GB)</div>
-<button id="savelast" type="button" style="width:100%;margin:2px 0 6px;background:var(--green);border-color:var(--green);color:#fff">Save video</button>
+<div style="display:flex;gap:8px;margin:2px 0 6px"><button id="savelast" type="button" style="flex:1;background:var(--green);border-color:var(--green);color:#fff">Save video</button><button id="delall" type="button" style="flex:0 0 auto;background:#d32f2f;border-color:#d32f2f;color:#fff;padding-inline:16px">Delete all</button></div>
 <div class="vbar"><i id="vfill"></i></div><div class="hint" id="vuse" style="margin:0 0 6px"></div><div id="vlist"></div></div>
 <div id="last" class="hint"></div>
 <div id="vmsg" class="hint"></div>
@@ -438,6 +438,12 @@ $("savelast").onclick=function(){
 $("stopbtn").onclick=function(){if(mr&&mr.state==="recording")mr.stop();};
 $("vbtn").onclick=function(){$("vault").scrollIntoView({behavior:"smooth",block:"start"});};
 $("zin").onclick=function(){setZ(zm+.5);};$("zout").onclick=function(){setZ(zm-.5);};$("zval").onclick=function(){zx=zy=.5;setZ(1);};
+var delT=null;
+$("delall").onclick=function(){var b=$("delall");
+  if(!b.dataset.s){b.dataset.s=1;b.textContent="Tap again to delete all";delT=setTimeout(function(){delete b.dataset.s;b.textContent="Delete all";},3000);return;}
+  clearTimeout(delT);delete b.dataset.s;b.textContent="Delete all";
+  if(mr&&mr.state==="recording"){msg("Stop recording before deleting videos.");return;}
+  tx("readwrite",function(st){return st.clear();}).then(function(){blob=null;msg("All saved videos deleted.");renderVault();}).catch(function(){msg("Couldn\u2019t delete the videos.");});};
 renderVault();
 draw();
 </script>
