@@ -127,14 +127,14 @@ body.view .right>*:not(#logp):not(#vmsg){display:none!important}body.view .left>
 </div>
 
 <div class="rec" id="recbar"><span class="dot"></span><span id="rt">Ready</span><button class="go" id="rbtn">Start recording</button><button id="sbtn" disabled>Save video</button><select id="qsel" aria-label="Video quality" style="flex:1;min-width:130px;padding:10px 8px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:14px"><option value="small">Small (~7 MB/min)</option><option value="std" selected>Standard (~19 MB/min)</option><option value="high">High (~45 MB/min)</option><option value="vhigh">Very high 4K (~120 MB/min)</option></select><button id="zout" style="flex:0 0 48px;min-width:0" aria-label="Zoom out">&minus;</button><button id="zval" style="flex:0 0 56px;min-width:0" aria-label="Reset zoom">1&times;</button><button id="zin" style="flex:0 0 48px;min-width:0" aria-label="Zoom in">+</button><button id="cbtn">Close camera</button></div>
-<button id="stopbtn" type="button" style="display:none;width:100%;margin-top:10px;background:#d32f2f;border-color:#d32f2f;color:#fff;font-size:16px;padding:14px">&#9632; Stop recording</button>
+<div id="recctl" style="display:none;gap:8px;margin-top:10px"><button id="pausebtn" type="button" style="flex:1;background:#b26a00;border-color:#b26a00;color:#fff;font-size:16px;padding:14px">&#10074;&#10074; Pause recording</button><button id="stopbtn" type="button" style="flex:1;background:#d32f2f;border-color:#d32f2f;color:#fff;font-size:16px;padding:14px">&#9632; Stop recording</button></div>
 </div><div class="right">
 
 <div class="row">
   
   <input type="text" id="in-w" list="wts" inputmode="numeric" placeholder="Weight (lb)" aria-label="Weight class">
   <datalist id="wts"><option value="106"><option value="113"><option value="120"><option value="126"><option value="132"><option value="138"><option value="144"><option value="150"><option value="157"><option value="165"><option value="175"><option value="190"><option value="215"><option value="285"></datalist>
-  <button id="run" title="Space bar starts or stops the clock. R starts recording, K stops it.">Start clock</button>
+  <button id="run" title="Space bar starts or stops the clock. R starts recording, P pauses or resumes it, K stops it.">Start clock</button>
   <button id="per-btn">Period</button>
   <button id="fix">Fix clock</button>
   <button id="vbtn">Saved videos</button>
@@ -277,6 +277,8 @@ document.querySelectorAll("#fixp [data-d]").forEach(function(b){b.onclick=functi
 $("fixset").onclick=function(){var v=$("fixin").value.trim(),m=v.match(/^(\d+):([0-5]?\d)$/),s=m?parseInt(m[1],10)*60+parseInt(m[2],10):/^\d+$/.test(v)?parseInt(v,10):NaN;if(isNaN(s)||s>600){$("fixin").value=fmt(S.secs);return;}S.secs=s;draw();$("fixp").style.display="none";};
 
 
+function isRec(){return !!mr&&(mr.state==="recording"||mr.state==="paused");}
+var pausedMs=0,pauseAt=0,PAUSE_LBL="&#10074;&#10074; Pause recording",RESUME_LBL="&#9654; Resume recording";
 var cam=$("cam"),cv=$("cv"),cx=cv.getContext("2d"),stream=null,mr=null,chunks=[],blob=null,ext="webm",dl=null,raf=0,t0=0,tick=null;
 function msg(t){$("msg").textContent=t||""}
 document.querySelectorAll("[data-adj]").forEach(function(b){b.onclick=function(){var a=b.dataset.adj.split(",");adj(a[0],parseInt(a[1],10));};});
@@ -366,10 +368,10 @@ $("usecam").onclick=function(){
   .catch(function(e){clearTimeout(slow);camMsg(camErr(e));});
 };
 function closeCam(){zx=zy=.5;setZ(1);cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(function(t){t.stop()});stream=null;$("stage").classList.remove("cam");document.body.classList.remove("hascam");}
-$("cbtn").onclick=function(){if(mr&&mr.state==="recording")return msg("Stop recording first.");closeCam();};
+$("cbtn").onclick=function(){if(isRec())return msg("Stop recording first.");closeCam();};
 $("sbtn").onclick=function(){if(!blob)return;if(!dl)return msg("Saving isn\u2019t available here. ");dl.save({filename:"wrestling-match."+ext,data:blob}).then(function(){msg("Saved.")}).catch(function(e){msg(e&&e.code==="declined"?"Save cancelled. Tap Save video to retry.":"Couldn\u2019t save the video here.")});};
 $("rbtn").onclick=function(){
-  if(mr&&mr.state==="recording"){mr.stop();return;}
+  if(isRec()){mr.stop();return;}
   if(blob&&$("rbtn").dataset.save){
     if(!dl)return msg("Saving isn\u2019t available here. ");
     dl.save({filename:"wrestling-match."+ext,data:blob}).then(function(){msg("Saved.");delete $("rbtn").dataset.save;$("rbtn").textContent="Start recording";$("rt").textContent="Ready";}).catch(function(e){msg(e&&e.code==="declined"?"Save cancelled. Tap again to retry.":"Couldn\u2019t save the video here.")});
@@ -383,9 +385,9 @@ $("rbtn").onclick=function(){
   mr=mt?new MediaRecorder(out,{mimeType:mt,videoBitsPerSecond:Q.v,audioBitsPerSecond:96000}):new MediaRecorder(out,{videoBitsPerSecond:Q.v,audioBitsPerSecond:96000});
   mr.ondataavailable=function(e){if(e.data.size)chunks.push(e.data)};
   mr.onstop=function(){clearInterval(tick);$("recbar").classList.remove("on");blob=new Blob(chunks,{type:ext==="mp4"?"video/mp4":"video/webm"});
-    $("sbtn").disabled=false;$("sbtn").textContent="Save video ("+(blob.size/1048576).toFixed(1)+" MB)";$("rbtn").textContent="Start recording";$("rt").textContent="Done";$("stopbtn").style.display="none";$("qsel").disabled=false;keepVid(blob,ext);};
-  $("sbtn").disabled=true;$("sbtn").textContent="Save video";if(ext==="mp4")mr.start();else mr.start(1000);t0=Date.now();$("recbar").classList.add("on");$("rbtn").textContent="Stop recording";$("stopbtn").style.display="block";
-  tick=setInterval(function(){var s=Math.floor((Date.now()-t0)/1000);$("rt").textContent="REC "+fmt(s);$("stopbtn").textContent="\u25a0 Stop recording \u00b7 "+fmt(s)},500);msg("");
+    $("sbtn").disabled=false;$("sbtn").textContent="Save video ("+(blob.size/1048576).toFixed(1)+" MB)";$("rbtn").textContent="Start recording";$("rt").textContent="Done";$("recctl").style.display="none";$("pausebtn").innerHTML=PAUSE_LBL;pausedMs=0;pauseAt=0;$("qsel").disabled=false;keepVid(blob,ext);};
+  $("sbtn").disabled=true;$("sbtn").textContent="Save video";if(ext==="mp4")mr.start();else mr.start(1000);t0=Date.now();pausedMs=0;pauseAt=0;$("pausebtn").innerHTML=PAUSE_LBL;$("recbar").classList.add("on");$("rbtn").textContent="Stop recording";$("recctl").style.display="flex";
+  tick=setInterval(function(){var s=Math.floor(((pauseAt||Date.now())-t0-pausedMs)/1000);$("rt").textContent=(pauseAt?"PAUSED ":"REC ")+fmt(s);$("stopbtn").textContent="\u25a0 Stop \u00b7 "+fmt(s)},500);msg("");
 };
 var flip=false;
 function setFlip(v){flip=!!v;document.body.classList.toggle("flip",flip);}
@@ -429,18 +431,22 @@ function keepVid(b,x){tx("readonly",function(st){return st.getAll();}).then(func
 }).catch(function(){msg("Couldn\u2019t store the video in the browser (storage may be full). Use Save video to download it.");});}
 $("savelast").onclick=function(){
   function go(name,b){dl.save({filename:name,data:b}).then(function(){msg("Saved.");}).catch(function(){msg("Couldn\u2019t save the video here.");});}
-  if(mr&&mr.state==="recording"){msg("Stop recording first, then tap Save video.");return;}
+  if(isRec()){msg("Stop recording first, then tap Save video.");return;}
   if(blob){go("wrestling-match."+ext,blob);return;}
   tx("readonly",function(st){return st.getAll();}).then(function(all){all=(all||[]).sort(function(a,b){return b.id-a.id;});if(!all.length){msg("No recording to save yet. Record a match first.");return;}go(vname(all[0]),all[0].blob);}).catch(function(){msg("No recording to save yet. Record a match first.");});
 };
-$("stopbtn").onclick=function(){if(mr&&mr.state==="recording")mr.stop();};
+$("stopbtn").onclick=function(){if(isRec())mr.stop();};
+function togglePause(){if(!mr)return;
+  if(mr.state==="recording"){mr.pause();pauseAt=Date.now();$("pausebtn").innerHTML=RESUME_LBL;msg("Recording paused. Tap Resume recording to continue.");}
+  else if(mr.state==="paused"){mr.resume();pausedMs+=Date.now()-pauseAt;pauseAt=0;$("pausebtn").innerHTML=PAUSE_LBL;msg("");}}
+$("pausebtn").onclick=togglePause;
 $("vbtn").onclick=function(){$("vault").scrollIntoView({behavior:"smooth",block:"start"});};
 $("zin").onclick=function(){setZ(zm+.5);};$("zout").onclick=function(){setZ(zm-.5);};$("zval").onclick=function(){zx=zy=.5;setZ(1);};
 var delT=null;
 $("delall").onclick=function(){var b=$("delall");
   if(!b.dataset.s){b.dataset.s=1;b.textContent="Tap again to delete all";delT=setTimeout(function(){delete b.dataset.s;b.textContent="Delete all";},3000);return;}
   clearTimeout(delT);delete b.dataset.s;b.textContent="Delete all";
-  if(mr&&mr.state==="recording"){msg("Stop recording before deleting videos.");return;}
+  if(isRec()){msg("Stop recording before deleting videos.");return;}
   tx("readwrite",function(st){return st.clear();}).then(function(){blob=null;msg("All saved videos deleted.");renderVault();}).catch(function(){msg("Couldn\u2019t delete the videos.");});};
 try{var sq=localStorage.getItem("wso-q");if(sq&&QS[sq])$("qsel").value=sq;}catch(e){}
 $("qsel").onchange=function(){try{localStorage.setItem("wso-q",$("qsel").value);}catch(e){}
@@ -452,12 +458,16 @@ document.addEventListener("keyup",function(e){if(spaceOk(e))e.preventDefault();}
 document.addEventListener("keydown",function(e){var t=e.target,n=t&&t.tagName;
   if((e.key!=="r"&&e.key!=="R")||e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;
   if(t&&(t.isContentEditable||n==="INPUT"||n==="TEXTAREA"||n==="SELECT"||n==="VIDEO")||document.getElementById("vplayer"))return;
-  e.preventDefault();if(mr&&mr.state==="recording")return;
+  e.preventDefault();if(isRec())return;
   if(stream)$("rbtn").click();else $("usecam").click();});
+document.addEventListener("keydown",function(e){var t=e.target,n=t&&t.tagName;
+  if((e.key!=="p"&&e.key!=="P")||e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;
+  if(t&&(t.isContentEditable||n==="INPUT"||n==="TEXTAREA"||n==="SELECT"||n==="VIDEO")||document.getElementById("vplayer"))return;
+  if(isRec()){e.preventDefault();togglePause();}});
 document.addEventListener("keydown",function(e){var t=e.target,n=t&&t.tagName;
   if((e.key!=="k"&&e.key!=="K")||e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;
   if(t&&(t.isContentEditable||n==="INPUT"||n==="TEXTAREA"||n==="SELECT"||n==="VIDEO")||document.getElementById("vplayer"))return;
-  if(mr&&mr.state==="recording"){e.preventDefault();mr.stop();}});
+  if(isRec()){e.preventDefault();mr.stop();}});
 renderVault();
 draw();
 </script>
