@@ -90,7 +90,7 @@ body.view .right>*:not(#logp):not(#vmsg){display:none!important}body.view .left>
 }
 .pair{display:flex;gap:8px;align-items:flex-start}
 .pair>.panel.r,.pair>.panel.g{display:block;width:auto;margin-left:0;flex:1;min-width:0}
-.flip .pair>.panel.r,.flip .bug .side.r{order:3}.flip .pair>.panel.g,.flip .bug .side.g{order:1}.bug .mid{order:2}.flip .mid .pl{flex-direction:row-reverse}
+.bug .side.r{order:1}.bug .side.g{order:3}.bug .mid{order:2}.flip .pair>.panel.r,.flip .bug .side.r{order:3}.flip .pair>.panel.g,.flip .bug .side.g{order:1}.flip .mid .pl{flex-direction:row-reverse}
 #vault{scroll-margin-top:42vh}@media (min-width:900px){#vault{scroll-margin-top:12px}}
 .side b{display:inline-block}
 .pop{animation:popk .7s ease-out}
@@ -121,7 +121,7 @@ body.view .right>*:not(#logp):not(#vmsg){display:none!important}body.view .left>
   <div class="res" id="res"></div>
   <div class="bug">
     <div class="side r"><span class="n" id="nr">Red</span><span class="tn" id="otr">Team</span><b id="sr">0</b><i></i></div>
-    <div class="mid"><div class="pc"><span id="per">P1</span> &middot; <span id="clk">2:00</span></div><div class="wt" id="wt"></div><div class="pl"><i></i><i></i></div></div>
+    <div class="mid"><div class="pc"><span id="per">P1</span> &middot; <span id="clk">2:00</span></div><div class="wt" id="wt"></div></div>
     <div class="side g"><span class="n" id="ng">Green</span><span class="tn" id="otg">Team</span><b id="sg">0</b><i></i></div>
   </div>
 </div>
@@ -134,7 +134,7 @@ body.view .right>*:not(#logp):not(#vmsg){display:none!important}body.view .left>
   
   <input type="text" id="in-w" list="wts" inputmode="numeric" placeholder="Weight (lb)" aria-label="Weight class">
   <datalist id="wts"><option value="106"><option value="113"><option value="120"><option value="126"><option value="132"><option value="138"><option value="144"><option value="150"><option value="157"><option value="165"><option value="175"><option value="190"><option value="215"><option value="285"></datalist>
-  <button id="run" title="Space bar starts or stops the clock">Start clock</button>
+  <button id="run" title="Space bar starts or stops the clock. R starts recording, K stops it.">Start clock</button>
   <button id="per-btn">Period</button>
   <button id="fix">Fix clock</button>
   <button id="vbtn">Saved videos</button>
@@ -317,9 +317,8 @@ dsc(A.sc,lx,popL);dsc(B.sc,rx,!popL&&!!pp);
 if(pp&&tt<1&&pp.n){cx.save();cx.globalAlpha=Math.max(0,1-tt);cx.fillStyle=pp.sd==="r"?"#f28b90":"#6fe3a8";cx.font="800 "+16*k+"px "+f;cx.fillText("+"+pp.n,px+26*k,y+30*k-tt*34*k);cx.restore();}
 cx.lineWidth=2*k;cx.lineCap="round";cx.strokeStyle=A.lc;cx.beginPath();cx.moveTo(m+10*k,y+bh-4*k);cx.lineTo(m+sw-10*k,y+bh-4*k);cx.stroke();
 cx.strokeStyle=B.lc;cx.beginPath();cx.moveTo(m+sw+mw+10*k,y+bh-4*k);cx.lineTo(m+W-10*k,y+bh-4*k);cx.stroke();
-cx.fillStyle="#fff";cx.font="700 "+16*k+"px "+f;cx.fillText(pshort()+" \u00b7 "+fmt(S.secs),mx,y+17*k,mw-8*k);
-var wt=($("in-w").value||"").trim();if(wt){cx.fillStyle="#ddd";cx.font="600 "+9*k+"px "+f;cx.fillText(wt,mx,y+32*k,mw-8*k);}
-var pw=14*k,ph=4*k,gp=4*k,x0=mx-pw-gp/2;cx.fillStyle=A.lc;rr(x0,y+42*k,pw,ph,2*k);cx.fill();cx.fillStyle=B.lc;rr(x0+pw+gp,y+42*k,pw,ph,2*k);cx.fill();
+cx.fillStyle="#fff";cx.font="700 "+16*k+"px "+f;cx.fillText(pshort()+" \u00b7 "+fmt(S.secs),mx,y+(($("in-w").value||"").trim()?24:30)*k,mw-8*k);
+var wt=($("in-w").value||"").trim();if(wt){cx.fillStyle="#ddd";cx.font="600 "+9*k+"px "+f;cx.fillText(wt,mx,y+40*k,mw-8*k);}
 cx.restore();}
 function teambar(){if(!(T.r||T.g))return;var k=cv.width/640,t="TEAM "+T.r+" \u2013 "+T.g,h=22*k,y=cv.height-68*k-h;cx.save();cx.font="700 "+12*k+"px -apple-system,system-ui,sans-serif";var w=cx.measureText(t).width+24*k;
 cx.fillStyle="#111";rr((cv.width-w)/2,y,w,h,h/2);cx.fill();cx.fillStyle="#fff";cx.textAlign="center";cx.textBaseline="middle";cx.fillText(t,cv.width/2,y+h/2);cx.restore();}
@@ -450,6 +449,15 @@ $("qsel").onchange=function(){try{localStorage.setItem("wso-q",$("qsel").value);
 function spaceOk(e){var t=e.target,n=t&&t.tagName;return (e.code==="Space"||e.key===" ")&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!(t&&(t.isContentEditable||n==="INPUT"||n==="TEXTAREA"||n==="SELECT"||n==="VIDEO"))&&!document.getElementById("vplayer");}
 document.addEventListener("keydown",function(e){if(!spaceOk(e))return;e.preventDefault();if(e.repeat)return;$("run").click();});
 document.addEventListener("keyup",function(e){if(spaceOk(e))e.preventDefault();});
+document.addEventListener("keydown",function(e){var t=e.target,n=t&&t.tagName;
+  if((e.key!=="r"&&e.key!=="R")||e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;
+  if(t&&(t.isContentEditable||n==="INPUT"||n==="TEXTAREA"||n==="SELECT"||n==="VIDEO")||document.getElementById("vplayer"))return;
+  e.preventDefault();if(mr&&mr.state==="recording")return;
+  if(stream)$("rbtn").click();else $("usecam").click();});
+document.addEventListener("keydown",function(e){var t=e.target,n=t&&t.tagName;
+  if((e.key!=="k"&&e.key!=="K")||e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;
+  if(t&&(t.isContentEditable||n==="INPUT"||n==="TEXTAREA"||n==="SELECT"||n==="VIDEO")||document.getElementById("vplayer"))return;
+  if(mr&&mr.state==="recording"){e.preventDefault();mr.stop();}});
 renderVault();
 draw();
 </script>
