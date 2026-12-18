@@ -139,6 +139,7 @@ body.view .right>*:not(#logp):not(#vmsg){display:none!important}body.view .left>
   <button id="fix">Fix clock</button>
   <button id="vbtn">Saved videos</button>
   <button id="flipbtn">Switch sides</button>
+  <button id="colorbtn">Switch color</button>
 </div>
 
 <div class="row"><button id="p-n">Neutral</button><button id="p-r">Red on top</button><button id="p-g">Green on top</button></div>
@@ -147,6 +148,12 @@ body.view .right>*:not(#logp):not(#vmsg){display:none!important}body.view .left>
 <div class="row" style="margin-top:0"><button data-d="-10">−10s</button><button data-d="-1">−1s</button><button data-d="1">+1s</button><button data-d="10">+10s</button></div>
 <div class="row"><input type="text" id="fixin" inputmode="numeric" placeholder="m:ss" aria-label="Set clock"><button id="fixset">Set</button></div></div>
 <div id="msg"></div>
+<datalist id="rl"></datalist>
+<div class="panel" id="rosterp" style="display:none"><div class="cap" style="margin-top:0">Roster &middot; one wrestler per line. Add a weight after a comma if you like (Alex Smith, 126)</div>
+<input type="text" id="rteam" value="Warren" placeholder="Team name (fills the Team box)" style="width:100%;margin-bottom:6px">
+<textarea id="rost" rows="8" placeholder="Alex Smith, 126&#10;Sam Jones, 132" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:15px;font-family:inherit"></textarea>
+<div class="row"><button id="rsave" type="button">Save roster</button><button id="rclear" type="button">Clear</button></div>
+<p class="hint" style="margin:6px 0 0">To pick a wrestler, tap a name box and start typing, then choose from the list. The team and weight fill in for you.</p></div>
 <div class="panel" id="vault"><div class="cap" style="margin-top:0">Saved videos &middot; stored on this device (up to 25 GB)</div>
 <div style="display:flex;gap:8px;margin:2px 0 6px"><button id="savelast" type="button" style="flex:1;background:var(--green);border-color:var(--green);color:#fff">Save video</button><button id="delall" type="button" style="flex:0 0 auto;background:#d32f2f;border-color:#d32f2f;color:#fff;padding-inline:16px">Delete all</button></div>
 <div class="vbar"><i id="vfill"></i></div><div class="hint" id="vuse" style="margin:0 0 6px"></div><div id="vlist"></div></div>
@@ -155,7 +162,7 @@ body.view .right>*:not(#logp):not(#vmsg){display:none!important}body.view .left>
 
 <div class="pair">
 <div class="panel r">
-  <input type="text" id="in-r" value="Red" aria-label="Red wrestler name">
+  <input type="text" id="in-r" list="rl" autocomplete="off" value="Red" aria-label="Red wrestler name">
   <input type="text" id="in-tr" value="Team" aria-label="Red team or school" placeholder="Team / school">
   <div class="big" id="bsr">0</div>
   <div class="posl" id="plr">NEUTRAL</div>
@@ -167,7 +174,7 @@ body.view .right>*:not(#logp):not(#vmsg){display:none!important}body.view .left>
   <div class="pen" id="winr"></div>
 </div>
 <div class="panel g">
-  <input type="text" id="in-g" value="Green" aria-label="Green wrestler name">
+  <input type="text" id="in-g" list="rl" autocomplete="off" value="Green" aria-label="Green wrestler name">
   <input type="text" id="in-tg" value="Team" aria-label="Green team or school" placeholder="Team / school">
   <div class="big" id="bsg">0</div>
   <div class="posl" id="plg">NEUTRAL</div>
@@ -278,7 +285,7 @@ $("fixset").onclick=function(){var v=$("fixin").value.trim(),m=v.match(/^(\d+):(
 
 
 function isRec(){return !!mr&&(mr.state==="recording"||mr.state==="paused");}
-var pausedMs=0,pauseAt=0,PAUSE_LBL="&#10074;&#10074; Pause recording",RESUME_LBL="&#9654; Resume recording";
+var lastDur=0,pausedMs=0,pauseAt=0,PAUSE_LBL="&#10074;&#10074; Pause recording",RESUME_LBL="&#9654; Resume recording";
 var cam=$("cam"),cv=$("cv"),cx=cv.getContext("2d"),stream=null,mr=null,chunks=[],blob=null,ext="webm",dl=null,raf=0,t0=0,tick=null;
 function msg(t){$("msg").textContent=t||""}
 document.querySelectorAll("[data-adj]").forEach(function(b){b.onclick=function(){var a=b.dataset.adj.split(",");adj(a[0],parseInt(a[1],10));};});
@@ -384,7 +391,7 @@ $("rbtn").onclick=function(){
   chunks=[];blob=null;delete $("rbtn").dataset.save;ext=mt.indexOf("mp4")>-1?"mp4":"webm";
   mr=mt?new MediaRecorder(out,{mimeType:mt,videoBitsPerSecond:Q.v,audioBitsPerSecond:96000}):new MediaRecorder(out,{videoBitsPerSecond:Q.v,audioBitsPerSecond:96000});
   mr.ondataavailable=function(e){if(e.data.size)chunks.push(e.data)};
-  mr.onstop=function(){clearInterval(tick);$("recbar").classList.remove("on");blob=new Blob(chunks,{type:ext==="mp4"?"video/mp4":"video/webm"});
+  mr.onstop=function(){lastDur=Math.max(0,Math.round(((pauseAt||Date.now())-t0-pausedMs)/1000));clearInterval(tick);$("recbar").classList.remove("on");blob=new Blob(chunks,{type:ext==="mp4"?"video/mp4":"video/webm"});
     $("sbtn").disabled=false;$("sbtn").textContent="Save video ("+(blob.size/1048576).toFixed(1)+" MB)";$("rbtn").textContent="Start recording";$("rt").textContent="Done";$("recctl").style.display="none";$("pausebtn").innerHTML=PAUSE_LBL;pausedMs=0;pauseAt=0;$("qsel").disabled=false;keepVid(blob,ext);};
   $("sbtn").disabled=true;$("sbtn").textContent="Save video";if(ext==="mp4")mr.start();else mr.start(1000);t0=Date.now();pausedMs=0;pauseAt=0;$("pausebtn").innerHTML=PAUSE_LBL;$("recbar").classList.add("on");$("rbtn").textContent="Stop recording";$("recctl").style.display="flex";
   tick=setInterval(function(){var s=Math.floor(((pauseAt||Date.now())-t0-pausedMs)/1000);$("rt").textContent=(pauseAt?"PAUSED ":"REC ")+fmt(s);$("stopbtn").textContent="\u25a0 Stop \u00b7 "+fmt(s)},500);msg("");
@@ -392,10 +399,39 @@ $("rbtn").onclick=function(){
 var flip=false;
 function setFlip(v){flip=!!v;document.body.classList.toggle("flip",flip);}
 $("flipbtn").onclick=function(){setFlip(!flip);msg(flip?"Sides switched: Red is now on the right.":"Sides back to normal: Red on the left.");draw();};
+function swColors(){
+  function sw(v){return v==="r"?"g":v==="g"?"r":v;}
+  function swv(a,b){var A=$(a),B=$(b),t=A.value;A.value=B.value;B.value=t;}
+  swv("in-r","in-g");swv("in-tr","in-tg");
+  var x=S.r;S.r=S.g;S.g=x;x=T.r;T.r=T.g;T.g=x;x=S.st.r;S.st.r=S.st.g;S.st.g=x;
+  S.hist=S.hist.map(function(h){var c=h.slice();c[0]=sw(c[0]);c[2]=sw(c[2]);c[5]=sw(c[5]);return c;});
+  S.pos=sw(S.pos);S.toss=sw(S.toss);S.ch2=sw(S.ch2);
+  if(S.res)S.res={who:sw(S.res.who),w:S.res.w};
+  if(S.cp&&S.cp.chooser)S.cp=Object.assign({},S.cp,{chooser:sw(S.cp.chooser)});
+  S.flash=null;S.pop=null;lastPos="?";
+  setFlip(!flip);draw();}
+$("colorbtn").onclick=function(){swColors();msg("Colors switched. Each wrestler stays where they are and takes the other color. Names, scores, team points and history moved with them.");};
+function rosterList(){return $("rost").value.split("\n").map(function(x){return x.trim();}).filter(Boolean).map(function(l){var p=l.split(",");return {n:p[0].trim(),w:(p[1]||"").trim()};});}
+function fillDL(){var dl=$("rl");dl.textContent="";rosterList().forEach(function(r){var o=document.createElement("option");o.value=r.n;if(r.w)o.label=r.w+" lb";dl.appendChild(o);});}
+try{$("rost").value=localStorage.getItem("wso-roster")||"";var rt=localStorage.getItem("wso-rteam");if(rt!==null)$("rteam").value=rt;}catch(e){}
+fillDL();
+$("rsave").onclick=function(){try{localStorage.setItem("wso-roster",$("rost").value);localStorage.setItem("wso-rteam",$("rteam").value);}catch(e){}fillDL();msg("Roster saved ("+rosterList().length+" wrestlers).");};
+$("rclear").onclick=function(){if(!$("rclear").dataset.s){$("rclear").dataset.s=1;$("rclear").textContent="Tap again to clear";setTimeout(function(){delete $("rclear").dataset.s;$("rclear").textContent="Clear";},3000);return;}delete $("rclear").dataset.s;$("rclear").textContent="Clear";$("rost").value="";try{localStorage.removeItem("wso-roster");}catch(e){}fillDL();msg("Roster cleared.");};
+["r","g"].forEach(function(x){var el=$("in-"+x);el.addEventListener("focus",function(){try{el.select();}catch(e){}});
+  el.addEventListener("change",function(){var v=el.value.trim().toLowerCase(),r=rosterList().filter(function(q){return q.n.toLowerCase()===v;})[0];if(!r)return;
+    if(r.w&&!$("in-w").value.trim())$("in-w").value=r.w;
+    var tt=$("in-t"+x),rtm=$("rteam").value.trim();if(rtm&&(!tt.value.trim()||tt.value.trim()==="Team"))tt.value=rtm;draw();});});
 var CAP=25*1024*1024*1024;
 function dbOpen(){return new Promise(function(res,rej){if(!window.indexedDB){rej(new Error("no idb"));return;}var r=indexedDB.open("wso-videos",1);r.onupgradeneeded=function(){r.result.createObjectStore("v",{keyPath:"id"});};r.onsuccess=function(){res(r.result);};r.onerror=function(){rej(r.error);};});}
 function tx(mode,fn){return dbOpen().then(function(d){return new Promise(function(res,rej){var t=d.transaction("v",mode),o=fn(t.objectStore("v"));t.oncomplete=function(){res(o&&o.result);};t.onerror=t.onabort=function(){rej(t.error);};});});}
 function gb(n){return n>=1073741824?(n/1073741824).toFixed(2)+" GB":(n/1048576).toFixed(1)+" MB";}
+function fd(sec){sec=Math.max(0,Math.round(sec));var h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),x=sec%60;return h?h+":"+String(m).padStart(2,"0")+":"+String(x).padStart(2,"0"):m+":"+String(x).padStart(2,"0");}
+function vmeta(v){return new Date(v.id).toLocaleString()+" \u00b7 "+(v.dur!=null?fd(v.dur)+" long \u00b7 ":"")+gb(v.blob.size);}
+function measureDur(v){return new Promise(function(res){var u=URL.createObjectURL(new Blob([v.blob],{type:v.ext==="mp4"?"video/mp4":"video/webm"})),vd=document.createElement("video"),done=false;
+  function fin(d){if(done)return;done=true;clearTimeout(to);vd.removeAttribute("src");vd.load();URL.revokeObjectURL(u);res(isFinite(d)&&d>0?Math.round(d):0);}
+  var to=setTimeout(function(){fin(0);},5000);vd.preload="metadata";vd.muted=true;
+  vd.onloadedmetadata=function(){if(isFinite(vd.duration))fin(vd.duration);else{vd.ontimeupdate=function(){vd.ontimeupdate=null;fin(vd.duration);};vd.currentTime=1e7;}};
+  vd.onerror=function(){fin(0);};vd.src=u;});}
 function vname(v){return "wrestling-"+new Date(v.id).toISOString().slice(0,16).replace(/[:T]/g,"-")+"."+v.ext;}
 function renderVault(){tx("readonly",function(st){return st.getAll();}).then(function(all){all=(all||[]).sort(function(a,b){return b.id-a.id;});
   var tot=all.reduce(function(a,v){return a+v.blob.size;},0),q=0;
@@ -405,7 +441,7 @@ function renderVault(){tx("readonly",function(st){return st.getAll();}).then(fun
 
   var l=$("vlist");l.textContent="";
   all.forEach(function(v){var r=document.createElement("div"),i=document.createElement("div"),a=document.createElement("button"),d=document.createElement("button"),pb=document.createElement("button");r.className="vrow";i.className="vi";
-    i.textContent=v.label||vname(v);var sm=document.createElement("small");sm.textContent=new Date(v.id).toLocaleString()+" \u00b7 "+gb(v.blob.size);i.appendChild(sm);
+    i.textContent=v.label||vname(v);var sm=document.createElement("small");sm.textContent=vmeta(v);i.appendChild(sm);if(v.dur==null)measureDur(v).then(function(d){if(d){v.dur=d;sm.textContent=vmeta(v);tx("readwrite",function(st){return st.put(v);}).catch(function(){});}});
     pb.textContent="Play";pb.onclick=function(){playVid(v);};a.textContent="Download";a.onclick=function(){dl.save({filename:vname(v),data:v.blob}).then(function(){msg("Saved.");});};
     d.textContent="Delete";d.onclick=function(){if(!d.dataset.s){d.dataset.s=1;d.textContent="Sure?";setTimeout(function(){delete d.dataset.s;d.textContent="Delete";},2500);return;}tx("readwrite",function(st){return st.delete(v.id);}).then(renderVault);};
     r.appendChild(i);r.appendChild(pb);r.appendChild(a);r.appendChild(d);l.appendChild(r);});
@@ -427,7 +463,7 @@ function playVid(v){var mimeT=v.ext==="mp4"?"video/mp4":"video/webm",u=URL.creat
 function keepVid(b,x){tx("readonly",function(st){return st.getAll();}).then(function(all){var tot=(all||[]).reduce(function(a,v){return a+v.blob.size;},0);
   if(tot+b.size>CAP){msg("Storage is full (25 GB). Delete older videos, then use Save video to download this one.");return;}
   var wt=($("in-w").value||"").trim();
-  return tx("readwrite",function(st){return st.put({id:Date.now(),ext:x,blob:b,label:($("in-r").value||"Red")+" vs "+($("in-g").value||"Green")+(wt?" \u00b7 "+wt+" lb":"")});}).then(function(){msg("Recording saved to your video storage.");renderVault();});
+  return tx("readwrite",function(st){return st.put({id:Date.now(),ext:x,blob:b,dur:lastDur,label:($("in-r").value||"Red")+" vs "+($("in-g").value||"Green")+(wt?" \u00b7 "+wt+" lb":"")});}).then(function(){msg("Recording saved to your video storage.");renderVault();});
 }).catch(function(){msg("Couldn\u2019t store the video in the browser (storage may be full). Use Save video to download it.");});}
 $("savelast").onclick=function(){
   function go(name,b){dl.save({filename:name,data:b}).then(function(){msg("Saved.");}).catch(function(){msg("Couldn\u2019t save the video here.");});}
