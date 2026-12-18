@@ -156,7 +156,7 @@ body.view .right>*:not(#logp):not(#vmsg){display:none!important}body.view .left>
 <p class="hint" style="margin:6px 0 0">To pick a wrestler, tap a name box and start typing, then choose from the list. The team and weight fill in for you.</p></div>
 <div class="panel" id="vault"><div class="cap" style="margin-top:0">Saved videos &middot; stored on this device (up to 25 GB)</div>
 <div style="display:flex;gap:8px;margin:2px 0 6px"><button id="savelast" type="button" style="flex:1;background:var(--green);border-color:var(--green);color:#fff">Save video</button><button id="delall" type="button" style="flex:0 0 auto;background:#d32f2f;border-color:#d32f2f;color:#fff;padding-inline:16px">Delete all</button></div>
-<div class="vbar"><i id="vfill"></i></div><div class="hint" id="vuse" style="margin:0 0 6px"></div><div id="vlist"></div></div>
+<div class="vbar"><i id="vfill"></i></div><div class="hint" id="vuse" style="margin:0 0 6px"></div><div id="vsecs"></div><div id="vlist"></div></div>
 <div id="last" class="hint"></div>
 <div id="vmsg" class="hint"></div>
 
@@ -433,19 +433,52 @@ function measureDur(v){return new Promise(function(res){var u=URL.createObjectUR
   vd.onloadedmetadata=function(){if(isFinite(vd.duration))fin(vd.duration);else{vd.ontimeupdate=function(){vd.ontimeupdate=null;fin(vd.duration);};vd.currentTime=1e7;}};
   vd.onerror=function(){fin(0);};vd.src=u;});}
 function vname(v){return "wrestling-"+new Date(v.id).toISOString().slice(0,16).replace(/[:T]/g,"-")+"."+v.ext;}
+var curSec="__all";
+function loadSecs(){try{var a=JSON.parse(localStorage.getItem("wso-sections")||"[]");return Array.isArray(a)?a:[];}catch(e){return [];}}
+function saveSecs(a){try{localStorage.setItem("wso-sections",JSON.stringify(a));}catch(e){}}
+function allSecs(all){var set=loadSecs().slice();all.forEach(function(v){if(v.sec&&set.indexOf(v.sec)<0)set.push(v.sec);});return set;}
+function mapSec(old,nw){return tx("readwrite",function(st){var rq=st.openCursor();rq.onsuccess=function(){var c=rq.result;if(c){var v=c.value;if(v.sec===old){v.sec=nw;c.update(v);}c.continue();}};return rq;});}
+function secBtn(label,key,n){var b=document.createElement("button");b.type="button";b.textContent=label+" ("+n+")";var on=curSec===key;
+  b.style.cssText="padding:6px 12px;font-size:13px;border-radius:999px;"+(on?"background:#111827;color:#fff;border-color:#111827":"");b.onclick=function(){curSec=key;renderVault();};return b;}
+function secSel(v,secs){var s=document.createElement("select");s.setAttribute("aria-label","Section");s.style.cssText="display:block;margin-top:4px;padding:4px 8px;font-size:12px;border:1px solid var(--line);border-radius:8px;background:#fff;max-width:100%";
+  s.appendChild(new Option("Unsorted",""));secs.forEach(function(n){s.appendChild(new Option(n,n));});s.value=v.sec||"";
+  s.onchange=function(){v.sec=s.value;tx("readwrite",function(st){return st.put(v);}).then(renderVault);};return s;}
+function renderSecs(all,secs){var box=$("vsecs");box.textContent="";
+  var chips=document.createElement("div");chips.style.cssText="display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px";
+  chips.appendChild(secBtn("All","__all",all.length));
+  chips.appendChild(secBtn("Unsorted","__none",all.filter(function(v){return !v.sec;}).length));
+  secs.forEach(function(n){chips.appendChild(secBtn(n,n,all.filter(function(v){return v.sec===n;}).length));});
+  box.appendChild(chips);
+  var row=document.createElement("div");row.style.cssText="display:flex;gap:6px;margin-bottom:8px";
+  var inp=document.createElement("input");inp.type="text";inp.placeholder="New section name";inp.maxLength=40;inp.style.cssText="flex:1;min-width:0";
+  var add=document.createElement("button");add.type="button";add.textContent="Add section";
+  function doAdd(){var n=inp.value.trim();if(!n)return;var ex=secs.filter(function(x){return x.toLowerCase()===n.toLowerCase();})[0];if(ex){curSec=ex;}else{var l=loadSecs();l.push(n);saveSecs(l);curSec=n;}renderVault();}
+  add.onclick=doAdd;inp.addEventListener("keydown",function(e){if(e.key==="Enter")doAdd();});
+  row.appendChild(inp);row.appendChild(add);box.appendChild(row);
+  if(curSec!=="__all"&&curSec!=="__none"&&secs.indexOf(curSec)>=0){
+    var rr=document.createElement("div");rr.style.cssText="display:flex;gap:6px;margin-bottom:8px";
+    var ri=document.createElement("input");ri.type="text";ri.value=curSec;ri.maxLength=40;ri.style.cssText="flex:1;min-width:0";
+    var rb=document.createElement("button");rb.type="button";rb.textContent="Rename";
+    var db=document.createElement("button");db.type="button";db.textContent="Delete section";db.style.cssText="background:#d32f2f;border-color:#d32f2f;color:#fff";
+    rb.onclick=function(){var nn=ri.value.trim(),old=curSec;if(!nn||nn===old)return;
+      if(secs.some(function(x){return x!==old&&x.toLowerCase()===nn.toLowerCase();})){msg("A section with that name already exists.");return;}
+      mapSec(old,nn).then(function(){var l=loadSecs().map(function(x){return x===old?nn:x;});if(l.indexOf(nn)<0)l.push(nn);saveSecs(l);curSec=nn;renderVault();});};
+    db.onclick=function(){if(!db.dataset.s){db.dataset.s=1;db.textContent="Tap again";setTimeout(function(){delete db.dataset.s;db.textContent="Delete section";},3000);return;}
+      var old=curSec;mapSec(old,"").then(function(){saveSecs(loadSecs().filter(function(x){return x!==old;}));curSec="__all";msg("Section deleted. Its videos are now Unsorted.");renderVault();});};
+    rr.appendChild(ri);rr.appendChild(rb);rr.appendChild(db);box.appendChild(rr);}}
 function renderVault(){tx("readonly",function(st){return st.getAll();}).then(function(all){all=(all||[]).sort(function(a,b){return b.id-a.id;});
-  var tot=all.reduce(function(a,v){return a+v.blob.size;},0),q=0;
+  var tot=all.reduce(function(a,v){return a+v.blob.size;},0),q=0,secs=allSecs(all);renderSecs(all,secs);var view=all.filter(function(v){return curSec==="__all"?true:curSec==="__none"?!v.sec:v.sec===curSec;});
   function paint(){var lim=(q&&q<CAP)?q:CAP,pc=Math.min(100,tot/lim*100),pt=(pc<10?pc.toFixed(1):Math.round(pc))+"%";
     $("vbtn").textContent="Saved videos ("+all.length+")";$("vfill").style.width=pc+"%";$("vfill").style.background=pc>=90?"#d32f2f":(pc>=60?"#f0a020":"");
     $("vuse").textContent=pt+" used \u00b7 "+all.length+" video"+(all.length===1?"":"s")+" \u00b7 "+gb(tot)+" of "+gb(lim)+(q&&q<CAP?" (limit set by this browser; the app allows up to 25 GB)":"");}
 
   var l=$("vlist");l.textContent="";
-  all.forEach(function(v){var r=document.createElement("div"),i=document.createElement("div"),a=document.createElement("button"),d=document.createElement("button"),pb=document.createElement("button");r.className="vrow";i.className="vi";
-    i.textContent=v.label||vname(v);var sm=document.createElement("small");sm.textContent=vmeta(v);i.appendChild(sm);if(v.dur==null)measureDur(v).then(function(d){if(d){v.dur=d;sm.textContent=vmeta(v);tx("readwrite",function(st){return st.put(v);}).catch(function(){});}});
+  view.forEach(function(v){var r=document.createElement("div"),i=document.createElement("div"),a=document.createElement("button"),d=document.createElement("button"),pb=document.createElement("button");r.className="vrow";i.className="vi";
+    i.textContent=v.label||vname(v);var sm=document.createElement("small");sm.textContent=vmeta(v);i.appendChild(sm);i.appendChild(secSel(v,secs));if(v.dur==null)measureDur(v).then(function(d){if(d){v.dur=d;sm.textContent=vmeta(v);tx("readwrite",function(st){return st.put(v);}).catch(function(){});}});
     pb.textContent="Play";pb.onclick=function(){playVid(v);};a.textContent="Download";a.onclick=function(){dl.save({filename:vname(v),data:v.blob}).then(function(){msg("Saved.");});};
     d.textContent="Delete";d.onclick=function(){if(!d.dataset.s){d.dataset.s=1;d.textContent="Sure?";setTimeout(function(){delete d.dataset.s;d.textContent="Delete";},2500);return;}tx("readwrite",function(st){return st.delete(v.id);}).then(renderVault);};
     r.appendChild(i);r.appendChild(pb);r.appendChild(a);r.appendChild(d);l.appendChild(r);});
-  if(!all.length)l.innerHTML='<div class="hint" style="margin:0">No saved videos yet. Recordings are kept here automatically.</div>';
+  if(!view.length)l.innerHTML=all.length?'<div class="hint" style="margin:0">No videos in this section yet. Use the Section menu on a video to move it here, or record a new one while this section is selected.</div>':'<div class="hint" style="margin:0">No saved videos yet. Recordings are kept here automatically.</div>';
   paint();if(navigator.storage&&navigator.storage.estimate)navigator.storage.estimate().then(function(e){q=e.quota||0;paint();});
 }).catch(function(){$("vuse").textContent="Video storage isn\u2019t available in this browser (private mode?). Use Save video to download recordings.";});}
 function playVid(v){var mimeT=v.ext==="mp4"?"video/mp4":"video/webm",u=URL.createObjectURL(new Blob([v.blob],{type:mimeT})),o=document.createElement("div");
@@ -463,7 +496,7 @@ function playVid(v){var mimeT=v.ext==="mp4"?"video/mp4":"video/webm",u=URL.creat
 function keepVid(b,x){tx("readonly",function(st){return st.getAll();}).then(function(all){var tot=(all||[]).reduce(function(a,v){return a+v.blob.size;},0);
   if(tot+b.size>CAP){msg("Storage is full (25 GB). Delete older videos, then use Save video to download this one.");return;}
   var wt=($("in-w").value||"").trim();
-  return tx("readwrite",function(st){return st.put({id:Date.now(),ext:x,blob:b,dur:lastDur,label:($("in-r").value||"Red")+" vs "+($("in-g").value||"Green")+(wt?" \u00b7 "+wt+" lb":"")});}).then(function(){msg("Recording saved to your video storage.");renderVault();});
+  return tx("readwrite",function(st){return st.put({id:Date.now(),ext:x,blob:b,dur:lastDur,sec:(curSec!=="__all"&&curSec!=="__none")?curSec:"",label:($("in-r").value||"Red")+" vs "+($("in-g").value||"Green")+(wt?" \u00b7 "+wt+" lb":"")});}).then(function(){msg("Recording saved to your video storage.");renderVault();});
 }).catch(function(){msg("Couldn\u2019t store the video in the browser (storage may be full). Use Save video to download it.");});}
 $("savelast").onclick=function(){
   function go(name,b){dl.save({filename:name,data:b}).then(function(){msg("Saved.");}).catch(function(){msg("Couldn\u2019t save the video here.");});}
